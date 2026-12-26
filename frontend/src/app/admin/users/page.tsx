@@ -45,7 +45,7 @@ export default function AdminUsersPage() {
             Students &amp; Sign-in History
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            See everyone who signed up on Exam_Wala, when they signed in, and how many tests they took.
+            See everyone who signed up on Mahnar Exam Wala, when they signed in, and how many tests they took.
           </p>
         </div>
 

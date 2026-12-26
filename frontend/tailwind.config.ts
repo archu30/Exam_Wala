@@ -9,13 +9,29 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#eef2ff",
-          100: "#e0e7ff",
-          500: "#6366f1",
-          600: "#4f46e5",
-          700: "#4338ca",
-          900: "#1e1b4b",
+        // Cohesive Royal Navy + Blue academic palette for Mahnar Exam Wala
+        indigo: {
+          50: "#eff4fb",
+          100: "#dce7f5",
+          200: "#b8cee8",
+          300: "#8faed6",
+          400: "#4a78b8",
+          500: "#285296",
+          600: "#1b3b6f",
+          700: "#132c54",
+          800: "#0f2342",
+          900: "#0b1930",
+          950: "#071121",
+        },
+        gold: {
+          50: "#fffbeb",
+          100: "#fef3c7",
+          200: "#fde68a",
+          300: "#fcd34d",
+          400: "#fbbf24",
+          500: "#f59e0b",
+          600: "#d97706",
+          700: "#b45309",
         },
       },
     },

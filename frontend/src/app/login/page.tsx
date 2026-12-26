@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bot,
-  GraduationCap,
   Lock,
   ShieldCheck,
   Trophy,
   User as UserIcon,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import { useAuth } from "@/lib/auth-context";
 
 export default function LoginPage() {
@@ -55,55 +55,48 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-slate-50">
       {/* Left Hero Panel */}
-      <div className="hidden lg:flex flex-col justify-between bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 p-12 text-white">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
-            <GraduationCap className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Exam_Wala</h1>
-            <p className="text-xs text-indigo-200">Study &amp; Test Hub</p>
-          </div>
+      <div className="hidden lg:flex flex-col justify-between bg-gradient-to-br from-[#1B3B6F] via-[#132C54] to-[#071121] p-12 text-white relative overflow-hidden">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute -left-20 bottom-10 h-64 w-64 rounded-full bg-sky-400/10 blur-3xl" />
+        <div className="relative">
+          <BrandLogo variant="dark" size="lg" subtitle="Study & Test Hub" />
         </div>
 
-        <div className="space-y-6">
+        <div className="relative space-y-6">
+          <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-xs font-bold tracking-wide text-amber-300">
+            Bihar Police • BPSC • SSC • Competitive Exams
+          </span>
           <h2 className="text-4xl font-bold leading-tight">
             Padho Smartly, Practice Karo, aur Top 3 Leaderboard Mein Aao.
           </h2>
-          <p className="text-indigo-100 text-base max-w-lg">
+          <p className="text-slate-200 text-base max-w-lg">
             Notes, PDFs, Video Lessons, quick doubt answers from your Notes, PDFs &amp; the Web, timed full-screen tests, and live rankings — all in one simple place.
           </p>
 
           <div className="grid gap-3 max-w-lg pt-2">
-            <div className="flex items-center gap-3 rounded-xl bg-white/10 p-3.5 backdrop-blur">
+            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/10 p-3.5 backdrop-blur">
               <Bot className="h-5 w-5 text-amber-300 shrink-0" />
               <span className="text-sm">Ask doubts straight from your Notes, PDFs &amp; Web</span>
             </div>
-            <div className="flex items-center gap-3 rounded-xl bg-white/10 p-3.5 backdrop-blur">
+            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/10 p-3.5 backdrop-blur">
               <ShieldCheck className="h-5 w-5 text-emerald-300 shrink-0" />
               <span className="text-sm">Full-screen tests with instant score as soon as you finish</span>
             </div>
-            <div className="flex items-center gap-3 rounded-xl bg-white/10 p-3.5 backdrop-blur">
-              <Trophy className="h-5 w-5 text-yellow-300 shrink-0" />
+            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/10 p-3.5 backdrop-blur">
+              <Trophy className="h-5 w-5 text-amber-300 shrink-0" />
               <span className="text-sm">Top 3 cards &amp; fair ranking by fastest time on ties</span>
             </div>
           </div>
         </div>
 
-        <p className="text-xs text-indigo-300">Safe &amp; private sign-in for teachers and students</p>
+        <p className="relative text-xs text-slate-300">Safe &amp; private sign-in for teachers and students • Mahnar Exam Wala</p>
       </div>
 
       {/* Right Auth Form */}
       <div className="flex items-center justify-center p-4 sm:p-10 min-h-screen lg:min-h-0">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-sm">
-          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-slate-900">Exam_Wala</h1>
-              <p className="text-xs text-slate-500">Study &amp; Test Hub</p>
-            </div>
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-md">
+          <div className="mb-6 lg:hidden">
+            <BrandLogo size="md" subtitle="Study & Test Hub" />
           </div>
 
           <div className="mb-6 flex rounded-xl bg-slate-100 p-1">

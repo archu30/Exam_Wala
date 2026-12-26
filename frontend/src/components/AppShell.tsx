@@ -7,7 +7,6 @@ import {
   BookOpen,
   ClipboardCheck,
   FileText,
-  GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import BrandLogo from "./BrandLogo";
 import NotificationBell from "./NotificationBell";
 
 const NAV_ITEMS = [
@@ -59,7 +59,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
-          <p className="mt-3 text-sm text-slate-500">Loading Exam_Wala...</p>
+          <p className="mt-3 text-sm text-slate-500">Loading Mahnar Exam Wala...</p>
         </div>
       </div>
     );
@@ -85,7 +85,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
             className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
               active
-                ? "bg-indigo-600 text-white shadow-sm"
+                ? "bg-indigo-700 text-white shadow-sm ring-1 ring-amber-400/30"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
@@ -155,15 +155,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-slate-50 overflow-x-hidden">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white lg:fixed lg:inset-y-0">
-        <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
-            <GraduationCap className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-slate-900 leading-tight">Exam_Wala</h1>
-            <p className="text-[11px] text-slate-500">Study &amp; Test Hub</p>
-          </div>
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-200/80 lg:bg-white lg:fixed lg:inset-y-0">
+        <div className="flex h-16 items-center border-b border-slate-100 px-4">
+          <BrandLogo size="md" subtitle="Study & Test Hub" />
         </div>
         {navLinks}
         {profileFooter}
@@ -174,13 +168,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]" onClick={() => setMobileOpen(false)} />
           <aside className="relative flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl pb-safe">
-            <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-                  <GraduationCap className="h-5 w-5" />
-                </div>
-                <span className="font-bold text-slate-900">Exam_Wala</span>
-              </div>
+            <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4 shrink-0">
+              <BrandLogo size="sm" subtitle="Study & Test Hub" />
               <button
                 onClick={() => setMobileOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
@@ -253,7 +242,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <span
                   className={`flex h-7 w-10 items-center justify-center rounded-full transition ${
-                    active ? "bg-indigo-50 text-indigo-600" : ""
+                    active ? "bg-amber-100 text-indigo-700" : ""
                   }`}
                 >
                   <Icon className="h-5 w-5" />

@@ -65,7 +65,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Exam_Wala API",
+    title="Mahnar Exam Wala API",
     description="Study Notes, PDFs, Questions Helper, Tests & Leaderboard",
     version="1.0.0",
     lifespan=lifespan,
@@ -102,7 +102,7 @@ app.include_router(translate.router)
 
 @app.get("/")
 def root():
-    return {"status": "ok", "service": "Exam_Wala API"}
+    return {"status": "ok", "service": "Mahnar Exam Wala API"}
 
 
 @app.get("/health")

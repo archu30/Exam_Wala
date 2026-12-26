@@ -140,7 +140,7 @@ export default function DashboardPage() {
             {liveTests.map((lt) => (
               <div
                 key={lt.id}
-                className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-600 to-indigo-700 p-4 text-white shadow-md"
+                className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-indigo-800/30 bg-gradient-to-r from-[#1B3B6F] via-[#132C54] to-[#0B1930] p-4 text-white shadow-md"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
@@ -163,7 +163,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                   href={`/tests/${lt.id}`}
-                  className="w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-50 transition shadow-sm"
+                  className="w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300 transition shadow-sm"
                 >
                   <Play className="h-4 w-4" />
                   Start Test

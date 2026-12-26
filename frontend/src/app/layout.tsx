@@ -3,8 +3,8 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
-  title: "Exam_Wala — Study & Test Platform",
-  description: "Notes, PDFs, Video Lessons, Study Helper, Tests & Leaderboard",
+  title: "Mahnar Exam Wala — Study & Test Hub",
+  description: "Notes, PDFs, Video Lessons, Study Helper, Tests & Leaderboard — Mahnar Exam Wala",
 };
 
 export const viewport: Viewport = {
