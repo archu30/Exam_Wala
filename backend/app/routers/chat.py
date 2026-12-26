@@ -92,6 +92,7 @@ def ask_chatbot(
         mode=mode,
         pdf_chunks=study_matches,
         web_results=web_results,
+        lang=payload.lang or "hi",
     )
 
     assistant_msg = ChatMessage(

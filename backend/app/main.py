@@ -8,7 +8,7 @@ from sqlalchemy import inspect, text
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models import Note, NoteChunk
-from app.routers import admin, auth, chat, leaderboard, notes, notifications, pdfs, tests, videos
+from app.routers import admin, auth, chat, leaderboard, notes, notifications, pdfs, tests, translate, videos
 from app.seed import seed_admin
 from app.services.rag import ingest_note_document
 from app.services.storage import read_file_bytes
@@ -25,6 +25,8 @@ def _ensure_columns() -> None:
         ("chat_messages", "note_id", "INTEGER"),
         ("questions", "explanation", "TEXT"),
         ("questions", "explanation_sources_json", "TEXT"),
+        ("questions", "explanation_en", "TEXT"),
+        ("questions", "explanation_sources_en_json", "TEXT"),
     ]
     with engine.begin() as conn:
         for table_name, col_name, col_def in migrations:
@@ -95,6 +97,7 @@ app.include_router(chat.router)
 app.include_router(tests.router)
 app.include_router(notifications.router)
 app.include_router(leaderboard.router)
+app.include_router(translate.router)
 
 
 @app.get("/")

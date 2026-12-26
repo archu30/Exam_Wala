@@ -314,7 +314,9 @@ def generate_chat_answer(
     mode: str,
     pdf_chunks: List[Dict[str, Any]],
     web_results: List[Dict[str, str]],
+    lang: str = "hi",
 ) -> Tuple[str, List[Dict[str, Any]]]:
+    is_hi = (lang or "hi").lower().startswith("hi")
     sources: List[Dict[str, Any]] = []
     context_parts: List[str] = []
 
@@ -365,8 +367,13 @@ def generate_chat_answer(
                 }
             )
 
+    lang_rule = (
+        "Reply strictly in clear, simple HINDI (Devanagari script, e.g. हिंदी में जवाब दो). Keep proper nouns/article numbers easy to read."
+        if is_hi
+        else "Reply strictly in clear, simple ENGLISH."
+    )
     system_prompt = (
-        "You are Exam_Wala Study Helper. Always reply in very simple, clear, friendly language matching the user's language (English or Hinglish). "
+        f"You are Exam_Wala Study Helper. {lang_rule} "
         "Avoid confusing technical words. "
         "You have access to the exact current date/time, the student's Notes & PDFs, and Live Web/News Search results. "
         "ALWAYS clearly mention WHERE you found your answer at the end under a short line starting with 'Source:' "
@@ -410,8 +417,16 @@ def generate_questions_with_llm(
     mcq_marks: float,
     written_marks: float,
     difficulty: str,
+    lang: str = "hi",
 ) -> Tuple[List[Dict[str, Any]], bool]:
+    is_hi = (lang or "hi").lower().startswith("hi")
+    lang_directive = (
+        "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear HINDI (Devanagari script)."
+        if is_hi
+        else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear simple ENGLISH."
+    )
     prompt = f"""Generate an exam question paper in STRICT JSON format ONLY (no markdown prose).
+Language Requirement: {lang_directive}
 Topic: {topic or 'Based on provided study material'}
 Difficulty: {difficulty}
 Number of MCQ questions: {mcq_count} (each worth {mcq_marks} marks)
@@ -553,11 +568,14 @@ def explain_answer_with_web(
     question_text: str,
     correct_answer: str,
     user_answer: str = "",
+    lang: str = "hi",
 ) -> Tuple[str, List[Dict[str, str]]]:
     """
     Searches the web for factual context and produces a clear, detailed exam-friendly
     explanation for the question and correct answer, with real reference links.
+    Default language is Hindi (Devanagari), switchable to simple English.
     """
+    is_hi = (lang or "hi").lower().startswith("hi")
     search_query = f"{question_text} {correct_answer}".strip()
     sources = web_search(search_query, max_results=4)
 
@@ -576,9 +594,14 @@ def explain_answer_with_web(
             f"[WEB-{idx}] {src.get('title', '')} ({src.get('url', '')}): {src.get('snippet', '')}"
         )
 
+    lang_instruction = (
+        "Write the ENTIRE explanation strictly in clear, simple HINDI (Devanagari script, हिंदी)."
+        if is_hi
+        else "Write the ENTIRE explanation strictly in clear, simple ENGLISH."
+    )
     system_prompt = (
-        "You are Exam_Wala Study Teacher. Give a clear, detailed, easy-to-understand explanation "
-        "for this exam question and its correct answer in simple English/Hinglish. "
+        f"You are Exam_Wala Study Teacher. {lang_instruction} "
+        "Give a clear, detailed, easy-to-understand explanation for this exam question and its correct answer. "
         "Structure it cleanly in 4-6 short lines: "
         "(1) Why the correct answer is right with key facts/dates/articles, "
         "(2) Extra useful exam tip or related fact to remember. "
@@ -597,12 +620,43 @@ def explain_answer_with_web(
         return llm_text.strip(), sources[:4]
 
     # Simple readable fallback if answer service is temporarily busy
-    parts = [f"Correct Answer: **{correct_answer}**."]
+    parts = [f"सही उत्तर: **{correct_answer}**।" if is_hi else f"Correct Answer: **{correct_answer}**."]
     if sources:
-        parts.append("Related information found on the web:")
+        parts.append("वेब से मिली जानकारी:" if is_hi else "Related information found on the web:")
         for s in sources[:2]:
             snip = (s.get("snippet") or "").strip()
             parts.append(f"- **{s.get('title')}**" + (f": {snip}" if snip else ""))
     else:
-        parts.append("Open the Google Search link below to read full details about this answer.")
+        parts.append(
+            "पूरी जानकारी देखने के लिए नीचे Search on Google लिंक खोलें।"
+            if is_hi
+            else "Open the Google Search link below to read full details about this answer."
+        )
     return "\n".join(parts), sources[:4]
+
+
+def translate_texts_batch(texts: List[str], target_lang: str = "hi") -> List[str]:
+    """
+    Translates a list of strings in one single Gemini call into Hindi (Devanagari) or English.
+    Preserves array order & length. Falls back to original strings on error.
+    """
+    if not texts:
+        return []
+    is_hi = (target_lang or "hi").lower().startswith("hi")
+    target_label = "clear simple HINDI (Devanagari script, हिंदी)" if is_hi else "clear simple ENGLISH"
+
+    prompt = (
+        f"Translate every item in the following JSON array into {target_label}. "
+        "Keep numbers, dates, years, Article numbers (like Article 356 -> अनुच्छेद 356 in Hindi), and proper names accurate. "
+        "If an item is already in the target language, keep it natural in that language. "
+        "Return STRICTLY a valid JSON array of strings with the EXACT SAME LENGTH and order as input, nothing else.\n\n"
+        f"{json.dumps(texts, ensure_ascii=False)}"
+    )
+    raw, _ = call_gemini_text(
+        prompt,
+        system_instruction="You are an accurate translator for educational exam content. Output strictly a valid JSON array of strings only.",
+    )
+    parsed = _extract_json_block(raw or "")
+    if isinstance(parsed, list) and len(parsed) == len(texts):
+        return [str(x).strip() for x in parsed]
+    return list(texts)

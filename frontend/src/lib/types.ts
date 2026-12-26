@@ -127,6 +127,8 @@ export interface ResultBreakdownItem {
   admin_override: boolean;
   explanation?: string;
   explanation_sources?: ChatSource[];
+  explanation_en?: string;
+  explanation_sources_en?: ChatSource[];
 }
 
 export interface TestResult {

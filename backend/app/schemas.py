@@ -107,6 +107,7 @@ class ChatAskRequest(BaseModel):
     mode: str = Field(default="hybrid")  # pdf (all notes+pdfs) | web | hybrid
     pdf_id: Optional[int] = None
     note_id: Optional[int] = None
+    lang: str = Field(default="hi")  # "hi" | "en"
 
 
 class ChatMessageOut(BaseModel):
@@ -155,6 +156,16 @@ class GenerateQuestionsRequest(BaseModel):
     mcq_marks: float = Field(default=1.0, gt=0)
     written_marks: float = Field(default=5.0, gt=0)
     difficulty: str = Field(default="medium")
+    lang: str = Field(default="hi")  # "hi" | "en"
+
+
+class ExplainQuestionRequest(BaseModel):
+    lang: str = Field(default="hi")  # "hi" | "en"
+
+
+class TranslateBatchRequest(BaseModel):
+    texts: List[str] = Field(default_factory=list)
+    target_lang: str = Field(default="hi")  # "hi" | "en"
 
 
 class AnswerSubmitItem(BaseModel):

@@ -14,10 +14,12 @@ import {
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { useLanguage } from "@/lib/language-context";
 import type { Note, PDFDoc, Question, TestSummary } from "@/lib/types";
 
 export default function AdminTestsPage() {
   const { isAdmin } = useAuth();
+  const { lang, tr } = useLanguage();
   const [tests, setTests] = useState<TestSummary[]>([]);
   const [pdfs, setPdfs] = useState<PDFDoc[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -102,6 +104,7 @@ export default function AdminTestsPage() {
             mcq_marks: Number(mcqMarks || 1),
             written_marks: Number(writtenMarks || 1),
             difficulty,
+            lang,
           }),
         }
       );
@@ -215,10 +218,13 @@ export default function AdminTestsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-indigo-600" />
-            Create &amp; Manage Tests
+            {tr("टेस्ट बनाएं व मैनेज करें", "Create & Manage Tests")}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Set the test time, auto-create questions from any Note or PDF, and notify all students when ready.
+            {tr(
+              "टेस्ट का समय सेट करें, किसी भी नोट या PDF से हिंदी/इंग्लिश में प्रश्न बनाएं और सभी छात्रों को सूचित करें।",
+              "Set the test time, auto-create questions from any Note or PDF, and notify all students when ready."
+            )}
           </p>
         </div>
 

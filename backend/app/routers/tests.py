@@ -18,6 +18,7 @@ from app.models import (
     User,
 )
 from app.schemas import (
+    ExplainQuestionRequest,
     GenerateQuestionsRequest,
     OverrideMarksRequest,
     TestCreate,
@@ -122,6 +123,12 @@ def _build_result_payload(attempt: TestAttempt, test: Test, db: Session) -> dict
                 exp_sources = json.loads(q.explanation_sources_json)
             except Exception:
                 exp_sources = []
+        exp_sources_en = []
+        if q.explanation_sources_en_json:
+            try:
+                exp_sources_en = json.loads(q.explanation_sources_en_json)
+            except Exception:
+                exp_sources_en = []
         breakdown.append(
             {
                 "answer_id": ans.id if ans else None,
@@ -138,6 +145,8 @@ def _build_result_payload(attempt: TestAttempt, test: Test, db: Session) -> dict
                 "admin_override": ans.admin_override if ans else False,
                 "explanation": q.explanation or "",
                 "explanation_sources": exp_sources,
+                "explanation_en": q.explanation_en or "",
+                "explanation_sources_en": exp_sources_en,
             }
         )
 
@@ -243,6 +252,7 @@ def generate_questions(
         mcq_marks=payload.mcq_marks,
         written_marks=payload.written_marks,
         difficulty=payload.difficulty,
+        lang=payload.lang or "hi",
     )
     return {
         "used_llm": used_llm,
@@ -575,13 +585,17 @@ def get_my_result(
 def explain_test_question(
     test_id: int,
     question_id: int,
+    payload: Optional[ExplainQuestionRequest] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     Generates (and caches) a detailed web-searched explanation for a test question.
+    Stores Hindi (default) and English separately so toggling Hindi <-> English is instant.
     Only accessible to Admins or students who have ALREADY finished the test (never during an active test).
     """
+    target_lang = "en" if (payload and (payload.lang or "").lower().startswith("en")) else "hi"
+
     test = db.query(Test).filter(Test.id == test_id).first()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")
@@ -621,17 +635,24 @@ def explain_test_question(
     if not q:
         raise HTTPException(status_code=404, detail="Question not found.")
 
-    # Return cached explanation immediately if already searched before
-    if q.explanation and q.explanation.strip():
+    if target_lang == "en":
+        cached_text = q.explanation_en
+        cached_json = q.explanation_sources_en_json
+    else:
+        cached_text = q.explanation
+        cached_json = q.explanation_sources_json
+
+    if cached_text and cached_text.strip():
         cached_sources = []
-        if q.explanation_sources_json:
+        if cached_json:
             try:
-                cached_sources = json.loads(q.explanation_sources_json)
+                cached_sources = json.loads(cached_json)
             except Exception:
                 cached_sources = []
         return {
             "question_id": q.id,
-            "explanation": q.explanation,
+            "lang": target_lang,
+            "explanation": cached_text,
             "sources": cached_sources,
             "cached": True,
         }
@@ -640,13 +661,19 @@ def explain_test_question(
         question_text=q.question_text,
         correct_answer=q.correct_answer or "",
         user_answer=user_answer,
+        lang=target_lang,
     )
-    q.explanation = explanation
-    q.explanation_sources_json = json.dumps(sources)
+    if target_lang == "en":
+        q.explanation_en = explanation
+        q.explanation_sources_en_json = json.dumps(sources)
+    else:
+        q.explanation = explanation
+        q.explanation_sources_json = json.dumps(sources)
     db.commit()
 
     return {
         "question_id": q.id,
+        "lang": target_lang,
         "explanation": explanation,
         "sources": sources,
         "cached": False,

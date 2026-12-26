@@ -165,6 +165,8 @@ class Question(Base):
     order_index = Column(Integer, nullable=False, default=0)
     explanation = Column(Text, nullable=True)
     explanation_sources_json = Column(Text, nullable=True)
+    explanation_en = Column(Text, nullable=True)
+    explanation_sources_en_json = Column(Text, nullable=True)
 
     test = relationship("Test", back_populates="questions")
 
@@ -231,4 +233,16 @@ class ChatMessage(Base):
     role = Column(String(20), nullable=False)  # user | assistant
     message = Column(Text, nullable=False)
     sources_json = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class TranslationCache(Base):
+    __tablename__ = "translation_cache"
+    __table_args__ = (UniqueConstraint("text_hash", "target_lang", name="uq_translation_hash_lang"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    text_hash = Column(String(64), nullable=False, index=True)
+    target_lang = Column(String(10), nullable=False, index=True)  # "hi" | "en"
+    source_text = Column(Text, nullable=False)
+    translated_text = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
