@@ -421,9 +421,15 @@ def generate_questions_with_llm(
 ) -> Tuple[List[Dict[str, Any]], bool]:
     is_hi = (lang or "hi").lower().startswith("hi")
     lang_directive = (
-        "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear HINDI (Devanagari script)."
+        "Write ALL questions, MCQ options, correct answers, model answers, and grading points in FORMAL, EXAM-GRADE HINDI (Devanagari script) matching the exact style of Bihar Police / BPSC / SSC competitive exams.\n"
+        "Follow these exact style examples:\n"
+        "- Question style: 'अनुच्छेद 352 के तहत घोषित राष्ट्रीय आपातकाल के दौरान भी कौन-से दो मौलिक अधिकार कभी निलंबित नहीं किए जा सकते?'\n"
+        "- Question style: 'बिहार के कितने जिले नेपाल के साथ अंतर्राष्ट्रीय स्थलीय सीमा साझा करते हैं?'\n"
+        "- Question style: 'अग्निशामक यंत्रों (Fire Extinguishers) में किस गैस का उपयोग किया जाता है, क्योंकि यह हवा से भारी होती है और आग तक ऑक्सीजन की आपूर्ति रोक देती है?'\n"
+        "- Option style: 'अनुच्छेद 20 और 21', 'पश्चिम चंपारण', 'कार्बन डाइऑक्साइड', '52 किमी', '7 जिले', '1912 में'.\n"
+        "Do NOT mix unnecessary English sentences inside Hindi questions or options; keep only short technical terms in brackets if truly needed."
         if is_hi
-        else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear simple ENGLISH."
+        else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear, formal competitive-exam ENGLISH (matching Bihar Police / BPSC / SSC exam standard)."
     )
     prompt = f"""Generate an exam question paper in STRICT JSON format ONLY (no markdown prose).
 Language Requirement: {lang_directive}
@@ -485,34 +491,63 @@ Return a JSON array of objects using this exact schema:
             return cleaned, True
 
     fallback: List[Dict[str, Any]] = []
-    label = topic.strip() or "the selected topic"
+    label = topic.strip() or ("चयनित विषय" if is_hi else "the selected topic")
     for i in range(1, mcq_count + 1):
-        fallback.append(
-            {
-                "type": "mcq",
-                "question_text": f"[Draft MCQ {i}] Which statement is most accurate regarding {label}?",
-                "options": [
-                    f"Core concept A of {label}",
-                    "Unrelated statement B",
-                    "Partial statement C",
-                    "None of the above",
-                ],
-                "correct_answer": f"Core concept A of {label}",
-                "grading_rubric": "",
-                "marks": float(mcq_marks),
-            }
-        )
+        if is_hi:
+            fallback.append(
+                {
+                    "type": "mcq",
+                    "question_text": f"[ड्राफ्ट प्रश्न {i}] {label} के संदर्भ में निम्नलिखित में से कौन-सा कथन सही है?",
+                    "options": [
+                        f"{label} से संबंधित सही तथ्य A",
+                        "असंबंधित विकल्प B",
+                        "आंशिक विकल्प C",
+                        "उपर्युक्त में से कोई नहीं",
+                    ],
+                    "correct_answer": f"{label} से संबंधित सही तथ्य A",
+                    "grading_rubric": "",
+                    "marks": float(mcq_marks),
+                }
+            )
+        else:
+            fallback.append(
+                {
+                    "type": "mcq",
+                    "question_text": f"[Draft MCQ {i}] Which statement is most accurate regarding {label}?",
+                    "options": [
+                        f"Core concept A of {label}",
+                        "Unrelated statement B",
+                        "Partial statement C",
+                        "None of the above",
+                    ],
+                    "correct_answer": f"Core concept A of {label}",
+                    "grading_rubric": "",
+                    "marks": float(mcq_marks),
+                }
+            )
     for i in range(1, written_count + 1):
-        fallback.append(
-            {
-                "type": "written",
-                "question_text": f"[Draft Written {i}] Explain an important point about {label} with an example.",
-                "options": None,
-                "correct_answer": f"A clear definition of {label}, key points, and a simple example.",
-                "grading_rubric": "Definition (40%), explanation (40%), example (20%).",
-                "marks": float(written_marks),
-            }
-        )
+        if is_hi:
+            fallback.append(
+                {
+                    "type": "written",
+                    "question_text": f"[ड्राफ्ट लिखित प्रश्न {i}] {label} के प्रमुख सिद्धांत को उपयुक्त उदाहरण सहित स्पष्ट कीजिए।",
+                    "options": None,
+                    "correct_answer": f"{label} की स्पष्ट परिभाषा, मुख्य बिंदु और एक उदाहरण।",
+                    "grading_rubric": "परिभाषा (40%), व्याख्या (40%), उदाहरण (20%)।",
+                    "marks": float(written_marks),
+                }
+            )
+        else:
+            fallback.append(
+                {
+                    "type": "written",
+                    "question_text": f"[Draft Written {i}] Explain an important point about {label} with an example.",
+                    "options": None,
+                    "correct_answer": f"A clear definition of {label}, key points, and a simple example.",
+                    "grading_rubric": "Definition (40%), explanation (40%), example (20%).",
+                    "marks": float(written_marks),
+                }
+            )
     return fallback, False
 
 
@@ -595,9 +630,10 @@ def explain_answer_with_web(
         )
 
     lang_instruction = (
-        "Write the ENTIRE explanation strictly in clear, simple HINDI (Devanagari script, हिंदी)."
+        "Write the ENTIRE explanation strictly in FORMAL, CLEAR EXAM-GRADE HINDI (Devanagari script, हिंदी) like Bihar Police / BPSC model solutions. "
+        "Keep Article numbers as 'अनुच्छेद 356', units as 'किमी', years clearly written, and avoid unnecessary English prose."
         if is_hi
-        else "Write the ENTIRE explanation strictly in clear, simple ENGLISH."
+        else "Write the ENTIRE explanation strictly in clear, formal competitive-exam ENGLISH."
     )
     system_prompt = (
         f"You are Exam_Wala Study Teacher. {lang_instruction} "
@@ -637,24 +673,38 @@ def explain_answer_with_web(
 
 def translate_texts_batch(texts: List[str], target_lang: str = "hi") -> List[str]:
     """
-    Translates a list of strings in one single Gemini call into Hindi (Devanagari) or English.
-    Preserves array order & length. Falls back to original strings on error.
+    Translates a list of strings in one single Gemini call into Bihar Police / BPSC exam-grade Hindi
+    (Devanagari) or clear formal English. Preserves array order & length.
     """
     if not texts:
         return []
     is_hi = (target_lang or "hi").lower().startswith("hi")
-    target_label = "clear simple HINDI (Devanagari script, हिंदी)" if is_hi else "clear simple ENGLISH"
+    target_label = (
+        "FORMAL, EXAM-GRADE HINDI (Devanagari script, हिंदी) matching the exact style of Bihar Police / BPSC / SSC competitive exams. "
+        "Examples:\n"
+        "- 'Article 356' -> 'अनुच्छेद 356'\n"
+        "- 'Articles 20 and 21' -> 'अनुच्छेद 20 और 21'\n"
+        "- 'West Champaran' -> 'पश्चिम चंपारण'\n"
+        "- 'Carbon dioxide' -> 'कार्बन डाइऑक्साइड'\n"
+        "- '52 km' -> '52 किमी'\n"
+        "- '7 districts' -> '7 जिले'\n"
+        "- '1912' -> '1912 में' (only inside year-answer options) or '1912'\n"
+        "- 'Correct answer!' -> 'सही उत्तर!'\n"
+        "- 'Incorrect. Correct answer: Article 356' -> 'गलत। सही उत्तर: अनुच्छेद 356'\n"
+        "Every English question/sentence MUST be translated into natural pure Devanagari Hindi (do not leave it in English)."
+        if is_hi
+        else "clear, formal competitive-exam ENGLISH (matching Bihar Police / BPSC / SSC exam standard). Every Hindi question/sentence MUST be translated into natural English."
+    )
 
     prompt = (
-        f"Translate every item in the following JSON array into {target_label}. "
-        "Keep numbers, dates, years, Article numbers (like Article 356 -> अनुच्छेद 356 in Hindi), and proper names accurate. "
-        "If an item is already in the target language, keep it natural in that language. "
+        f"Translate every item in the following JSON array into {target_label}\n"
+        "Keep numbers, years, dates, and proper names accurate. "
         "Return STRICTLY a valid JSON array of strings with the EXACT SAME LENGTH and order as input, nothing else.\n\n"
         f"{json.dumps(texts, ensure_ascii=False)}"
     )
     raw, _ = call_gemini_text(
         prompt,
-        system_instruction="You are an accurate translator for educational exam content. Output strictly a valid JSON array of strings only.",
+        system_instruction="You are an expert Bihar Police / BPSC bilingual exam paper translator. Output strictly a valid JSON array of strings only.",
     )
     parsed = _extract_json_block(raw or "")
     if isinstance(parsed, list) and len(parsed) == len(texts):

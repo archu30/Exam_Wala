@@ -95,19 +95,41 @@ export function formatDuration(seconds?: number | null): string {
   return `${secs}s`;
 }
 
-export function formatTerminationReason(reason?: string | null): { label: string; color: string } {
+export function formatTerminationReason(
+  reason?: string | null,
+  lang: "hi" | "en" = "en"
+): { label: string; color: string } {
+  const hi = lang === "hi";
   switch (reason) {
     case "tab_switch":
-      return { label: "Left: Switched Tab", color: "bg-red-100 text-red-700 border-red-200" };
+      return {
+        label: hi ? "बाहर: टैब बदला" : "Left: Switched Tab",
+        color: "bg-red-100 text-red-700 border-red-200",
+      };
     case "fullscreen_exit":
-      return { label: "Left: Exited Full Screen", color: "bg-red-100 text-red-700 border-red-200" };
+      return {
+        label: hi ? "बाहर: फुल स्क्रीन बंद की" : "Left: Exited Full Screen",
+        color: "bg-red-100 text-red-700 border-red-200",
+      };
     case "window_blur":
-      return { label: "Left: Clicked Outside", color: "bg-orange-100 text-orange-700 border-orange-200" };
+      return {
+        label: hi ? "बाहर: स्क्रीन के बाहर क्लिक किया" : "Left: Clicked Outside",
+        color: "bg-orange-100 text-orange-700 border-orange-200",
+      };
     case "time_expired":
-      return { label: "Ended: Time Finished", color: "bg-amber-100 text-amber-700 border-amber-200" };
+      return {
+        label: hi ? "समाप्त: समय पूरा हुआ" : "Ended: Time Finished",
+        color: "bg-amber-100 text-amber-700 border-amber-200",
+      };
     case "manual_submit":
-      return { label: "Submitted", color: "bg-emerald-100 text-emerald-700 border-emerald-200" };
+      return {
+        label: hi ? "सबमिट किया गया" : "Submitted",
+        color: "bg-emerald-100 text-emerald-700 border-emerald-200",
+      };
     default:
-      return { label: reason || "Completed", color: "bg-slate-100 text-slate-700 border-slate-200" };
+      return {
+        label: reason || (hi ? "पूर्ण" : "Completed"),
+        color: "bg-slate-100 text-slate-700 border-slate-200",
+      };
   }
 }

@@ -103,6 +103,20 @@ export default function TakeTestPage() {
     setExplanationsByLang({ hi, en });
   };
 
+  // Auto-translate pre-exam intro title & description when language changes
+  useEffect(() => {
+    if (phase !== "intro" || !testInfo) return;
+    let active = true;
+    const texts: string[] = [testInfo.title];
+    if (testInfo.description) texts.push(testInfo.description);
+    translateBatch(texts, lang).then((map) => {
+      if (active) setTxMap((prev) => ({ ...prev, ...map }));
+    });
+    return () => {
+      active = false;
+    };
+  }, [phase, testInfo, lang, translateBatch]);
+
   // Auto-translate live exam questions/options when language changes
   useEffect(() => {
     if (phase !== "exam" || !session) return;
@@ -498,7 +512,7 @@ export default function TakeTestPage() {
 
   // ===== RESULT VIEW (With Instant Hindi ↔ English Switch) =====
   if (phase === "result" && result) {
-    const term = formatTerminationReason(result.termination_reason);
+    const term = formatTerminationReason(result.termination_reason, lang);
     const wasViolation = ["tab_switch", "fullscreen_exit", "window_blur"].includes(result.termination_reason);
     const currentExps = explanationsByLang[lang] || {};
 
@@ -753,11 +767,11 @@ export default function TakeTestPage() {
             <p className="text-xs font-bold uppercase text-indigo-400">
               {tr("फुल-स्क्रीन टेस्ट", "Full-Screen Test")}
             </p>
-            <h1 className="text-xl sm:text-2xl font-bold">{testInfo?.title || tr("टेस्ट लोड हो रहा है...", "Loading Test...")}</h1>
+            <h1 className="text-xl sm:text-2xl font-bold">{testInfo ? tx(testInfo.title) : tr("टेस्ट लोड हो रहा है...", "Loading Test...")}</h1>
           </div>
         </div>
 
-        {testInfo?.description && <p className="mt-3 text-sm text-slate-300">{testInfo.description}</p>}
+        {testInfo?.description && <p className="mt-3 text-sm text-slate-300">{tx(testInfo.description)}</p>}
 
         {testInfo && (
           <div className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-slate-950 p-4 border border-slate-800 text-center">

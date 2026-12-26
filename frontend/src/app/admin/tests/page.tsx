@@ -446,7 +446,9 @@ export default function AdminTestsPage() {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  {generating ? "Creating..." : "Create Questions"}
+                  {generating
+                    ? tr("प्रश्न बन रहे हैं...", "Creating...")
+                    : tr("प्रश्न बनाएं (हिंदी)", "Create Questions (EN)")}
                 </button>
                 <button
                   type="button"
