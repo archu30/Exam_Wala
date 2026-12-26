@@ -25,7 +25,12 @@ from app.schemas import (
     TestSubmitRequest,
     TestUpdate,
 )
-from app.services.llm import explain_answer_with_web, generate_questions_with_llm, grade_written_answer
+from app.services.llm import (
+    explain_answer_with_web,
+    generate_questions_with_llm,
+    grade_written_answer,
+    web_search,
+)
 from app.services.rag import search_study_material
 
 router = APIRouter(prefix="/api", tags=["Tests"])
@@ -243,6 +248,17 @@ def generate_questions(
             f"({'Note' if c['source_kind'] == 'note' else 'PDF'}: {c['title']}, Page {c['page_number']}) {c['content']}"
             for c in chunks
         )
+
+    # Pull live current-affairs news automatically when topic asks for latest / this month news
+    topic_lower = (payload.topic or "").lower()
+    if any(k in topic_lower for k in ["current affairs", "current affair", "news", "latest", "recent", "iss month", "is month", "is mahine", "iss mahine", "this month", "today", "aaj", "2026"]):
+        news_query = "India current affairs news December 2026" if "bihar" not in topic_lower else "Bihar India current affairs news December 2026"
+        news_items = web_search(news_query, max_results=6)
+        if news_items:
+            news_block = "\n".join(
+                f"- {it.get('title', '')} ({it.get('snippet', '')})" for it in news_items
+            )
+            context_text = f"{context_text}\n\n=== LIVE RECENT NEWS HEADLINES ===\n{news_block}".strip()
 
     questions, used_llm = generate_questions_with_llm(
         topic=payload.topic or "",

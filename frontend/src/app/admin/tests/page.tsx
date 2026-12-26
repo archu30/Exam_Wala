@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -19,7 +19,7 @@ import type { Note, PDFDoc, Question, TestSummary } from "@/lib/types";
 
 export default function AdminTestsPage() {
   const { isAdmin } = useAuth();
-  const { lang, tr } = useLanguage();
+  const { lang, tr, translateBatch } = useLanguage();
   const [tests, setTests] = useState<TestSummary[]>([]);
   const [pdfs, setPdfs] = useState<PDFDoc[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -48,9 +48,11 @@ export default function AdminTestsPage() {
   };
 
   const [generating, setGenerating] = useState(false);
+  const [translatingPreview, setTranslatingPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const prevLangRef = useRef<"hi" | "en">(lang);
 
   const loadData = async () => {
     setLoading(true);
@@ -73,6 +75,43 @@ export default function AdminTestsPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Auto-translate previewed questions when Admin toggles हिंदी <-> EN
+  useEffect(() => {
+    if (prevLangRef.current === lang) return;
+    prevLangRef.current = lang;
+    if (questions.length === 0) return;
+
+    const allTexts: string[] = [];
+    for (const q of questions) {
+      if (q.question_text) allTexts.push(q.question_text);
+      if (q.options) {
+        for (const o of q.options) if (o) allTexts.push(o);
+      }
+      if (q.correct_answer) allTexts.push(q.correct_answer);
+      if (q.grading_rubric) allTexts.push(q.grading_rubric);
+    }
+    if (allTexts.length === 0) return;
+
+    setTranslatingPreview(true);
+    translateBatch(allTexts, lang)
+      .then((map) => {
+        const tx = (s?: string | null) => {
+          const k = (s || "").trim();
+          return k && map[k] ? map[k] : s || "";
+        };
+        setQuestions((prev) =>
+          prev.map((q) => ({
+            ...q,
+            question_text: tx(q.question_text),
+            options: q.options ? q.options.map((o) => tx(o)) : null,
+            correct_answer: tx(q.correct_answer),
+            grading_rubric: tx(q.grading_rubric),
+          }))
+        );
+      })
+      .finally(() => setTranslatingPreview(false));
+  }, [lang, translateBatch]);
 
   if (!isAdmin) {
     return (
@@ -307,7 +346,7 @@ export default function AdminTestsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-indigo-900 flex items-center gap-1.5">
                 <Sparkles className="h-4 w-4 text-indigo-600" />
-                Auto-Create Questions
+                {tr("ऑटो प्रश्न बनाएं", "Auto-Create Questions")}
               </h3>
               <span className="rounded-full bg-white border border-indigo-200 px-3 py-1 text-xs font-semibold text-indigo-800">
                 Will add:{" "}
@@ -473,7 +512,13 @@ export default function AdminTestsPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-800">
-                  Questions Preview ({questions.length}) — Total Marks: {totalMarks}
+                  {tr("प्रश्न प्रीव्यू", "Questions Preview")} ({questions.length}) —{" "}
+                  {tr("कुल अंक:", "Total Marks:")} {totalMarks}
+                  {translatingPreview && (
+                    <span className="ml-2 text-xs font-medium text-indigo-600">
+                      {tr("भाषा बदल रही है...", "Translating...")}
+                    </span>
+                  )}
                 </h3>
               </div>
               {questions.map((q, idx) => (

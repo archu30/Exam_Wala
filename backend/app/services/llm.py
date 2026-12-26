@@ -267,7 +267,7 @@ def web_search(query: str, max_results: int = 5) -> List[Dict[str, str]]:
                 combined.append(it)
                 seen_urls.add(u)
 
-    if _is_news_query(query):
+    if _is_news_query(query) or any(k in (query or "").lower() for k in ["month", "mahine", "mahina", "affairs", "samachar"]):
         add_items(_search_google_news(query, max_results=5))
         if len(combined) < max_results:
             add_items(_search_wikipedia(query, max_results=2))
@@ -431,9 +431,13 @@ def generate_questions_with_llm(
         if is_hi
         else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear, formal competitive-exam ENGLISH (matching Bihar Police / BPSC / SSC exam standard)."
     )
+    now_ist = _now_ist()
+    date_line = now_ist.strftime("%d %B %Y (%A)")
     prompt = f"""Generate an exam question paper in STRICT JSON format ONLY (no markdown prose).
+Today's Date: {date_line}
 Language Requirement: {lang_directive}
 Topic: {topic or 'Based on provided study material'}
+If Reference Material contains recent news headlines, base your current-affairs questions STRICTLY on those exact headlines and dates (do NOT invent old years or wrong facts).
 Difficulty: {difficulty}
 Number of MCQ questions: {mcq_count} (each worth {mcq_marks} marks)
 Number of Written questions: {written_count} (each worth {written_marks} marks)
