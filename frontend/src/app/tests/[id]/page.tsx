@@ -8,14 +8,18 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  ExternalLink,
+  Globe,
+  Loader2,
   Maximize,
   ShieldAlert,
+  Sparkles,
   Trophy,
   XCircle,
 } from "lucide-react";
 import { apiFetch, formatDuration, formatTerminationReason } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import type { Question, TestResult, TestSummary } from "@/lib/types";
+import type { ChatSource, Question, TestResult, TestSummary } from "@/lib/types";
 
 interface StartedSession {
   attempt_id: number;
@@ -40,6 +44,11 @@ export default function TakeTestPage() {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [remaining, setRemaining] = useState<number>(0);
   const [result, setResult] = useState<TestResult | null>(null);
+  const [explanations, setExplanations] = useState<
+    Record<number, { text: string; sources: ChatSource[] }>
+  >({});
+  const [explainingIds, setExplainingIds] = useState<Record<number, boolean>>({});
+  const [loadingAllExp, setLoadingAllExp] = useState(false);
   const [error, setError] = useState("");
 
   const submittedRef = useRef(false);
@@ -56,6 +65,58 @@ export default function TakeTestPage() {
     }
   }, [authLoading, user, router]);
 
+  const seedCachedExplanations = (res: TestResult) => {
+    const initial: Record<number, { text: string; sources: ChatSource[] }> = {};
+    for (const item of res.breakdown || []) {
+      if (item.explanation && item.explanation.trim()) {
+        initial[item.question_id] = {
+          text: item.explanation,
+          sources: item.explanation_sources || [],
+        };
+      }
+    }
+    setExplanations(initial);
+  };
+
+  const fetchExplanation = async (questionId: number) => {
+    if (explainingIds[questionId] || explanations[questionId]) return;
+    setExplainingIds((prev) => ({ ...prev, [questionId]: true }));
+    try {
+      const data = await apiFetch<{
+        question_id: number;
+        explanation: string;
+        sources: ChatSource[];
+      }>(`/api/tests/${testId}/questions/${questionId}/explain`, {
+        method: "POST",
+      });
+      setExplanations((prev) => ({
+        ...prev,
+        [questionId]: {
+          text: data.explanation,
+          sources: data.sources || [],
+        },
+      }));
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setExplainingIds((prev) => ({ ...prev, [questionId]: false }));
+    }
+  };
+
+  const loadAllExplanations = async () => {
+    if (!result || loadingAllExp) return;
+    setLoadingAllExp(true);
+    try {
+      for (const item of result.breakdown) {
+        if (!explanations[item.question_id]) {
+          await fetchExplanation(item.question_id);
+        }
+      }
+    } finally {
+      setLoadingAllExp(false);
+    }
+  };
+
   useEffect(() => {
     if (!user || !testId) return;
     const init = async () => {
@@ -65,6 +126,7 @@ export default function TakeTestPage() {
         if (detail.my_attempt?.status === "graded") {
           const res = await apiFetch<TestResult>(`/api/tests/${testId}/my-result`);
           setResult(res);
+          seedCachedExplanations(res);
           setPhase("result");
         } else {
           setPhase("intro");
@@ -107,6 +169,7 @@ export default function TakeTestPage() {
           }),
         });
         setResult(res);
+        seedCachedExplanations(res);
         setPhase("result");
       } catch (err: any) {
         setError(err.message);
@@ -439,38 +502,132 @@ export default function TakeTestPage() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">Your Answers &amp; Feedback</h2>
-            {result.breakdown.map((b, idx) => (
-              <div key={b.question_id} className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-bold uppercase text-slate-500">
-                    Q{idx + 1} • {b.type.toUpperCase()}
-                  </p>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                      b.is_correct ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {b.is_correct ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                    {b.awarded_marks} / {b.marks} marks
-                  </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-slate-900">Your Answers &amp; Detailed Explanations</h2>
+              <button
+                type="button"
+                onClick={loadAllExplanations}
+                disabled={loadingAllExp || result.breakdown.every((b) => Boolean(explanations[b.question_id]))}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition"
+              >
+                {loadingAllExp ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Loading details...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Show All Detailed Answers
+                  </>
+                )}
+              </button>
+            </div>
+            {result.breakdown.map((b, idx) => {
+              const exp = explanations[b.question_id];
+              const isLoadingExp = Boolean(explainingIds[b.question_id]);
+              const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(
+                `${b.question_text} ${b.correct_answer}`
+              )}`;
+              return (
+                <div key={b.question_id} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold uppercase text-slate-500">
+                      Q{idx + 1} • {b.type.toUpperCase()}
+                    </p>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        b.is_correct ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {b.is_correct ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                      {b.awarded_marks} / {b.marks} marks
+                    </span>
+                  </div>
+                  <p className="font-semibold text-slate-900">{b.question_text}</p>
+                  <div className="space-y-1.5 text-xs">
+                    <p className="text-slate-700">
+                      <span className="font-semibold">Your Answer:</span>{" "}
+                      {b.user_answer || <em className="text-slate-400">Not answered</em>}
+                    </p>
+                    <p className="text-emerald-700">
+                      <span className="font-semibold">Correct Answer:</span> {b.correct_answer}
+                    </p>
+                    <p className="rounded-lg bg-slate-50 p-2.5 text-slate-600">
+                      <span className="font-semibold">Feedback:</span> {b.llm_feedback}
+                      {b.admin_override && " (Updated by Teacher)"}
+                    </p>
+                  </div>
+
+                  {/* Detailed Web-Searched Explanation */}
+                  {exp ? (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5">
+                      <p className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                        Detailed Description
+                      </p>
+                      <div className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-slate-800">
+                        {exp.text}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-indigo-200/70">
+                        {exp.sources.map((src, si) => (
+                          <a
+                            key={si}
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50"
+                          >
+                            <Globe className="h-3 w-3 shrink-0" />
+                            <span className="max-w-[180px] truncate">{src.title}</span>
+                            <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                          </a>
+                        ))}
+                        <a
+                          href={googleUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full bg-white border border-indigo-300 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                        >
+                          Search on Google
+                          <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                        </a>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => fetchExplanation(b.question_id)}
+                        disabled={isLoadingExp}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+                      >
+                        {isLoadingExp ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Searching details...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Explain in Detail (Web Search)
+                          </>
+                        )}
+                      </button>
+                      <a
+                        href={googleUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      >
+                        Search on Google
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-2 font-semibold text-slate-900">{b.question_text}</p>
-                <div className="mt-3 space-y-1.5 text-xs">
-                  <p className="text-slate-700">
-                    <span className="font-semibold">Your Answer:</span>{" "}
-                    {b.user_answer || <em className="text-slate-400">Not answered</em>}
-                  </p>
-                  <p className="text-emerald-700">
-                    <span className="font-semibold">Expected / Model Answer:</span> {b.correct_answer}
-                  </p>
-                  <p className="rounded-lg bg-slate-50 p-2.5 text-slate-600">
-                    <span className="font-semibold">Feedback:</span> {b.llm_feedback}
-                    {b.admin_override && " (Reviewed by Admin)"}
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

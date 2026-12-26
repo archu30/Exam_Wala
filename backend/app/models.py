@@ -163,6 +163,8 @@ class Question(Base):
     grading_rubric = Column(Text, nullable=True, default="")
     marks = Column(Float, nullable=False, default=1.0)
     order_index = Column(Integer, nullable=False, default=0)
+    explanation = Column(Text, nullable=True)
+    explanation_sources_json = Column(Text, nullable=True)
 
     test = relationship("Test", back_populates="questions")
 

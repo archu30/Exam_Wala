@@ -125,6 +125,8 @@ export interface ResultBreakdownItem {
   awarded_marks: number;
   llm_feedback: string;
   admin_override: boolean;
+  explanation?: string;
+  explanation_sources?: ChatSource[];
 }
 
 export interface TestResult {

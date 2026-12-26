@@ -24,7 +24,7 @@ from app.schemas import (
     TestSubmitRequest,
     TestUpdate,
 )
-from app.services.llm import generate_questions_with_llm, grade_written_answer
+from app.services.llm import explain_answer_with_web, generate_questions_with_llm, grade_written_answer
 from app.services.rag import search_study_material
 
 router = APIRouter(prefix="/api", tags=["Tests"])
@@ -116,6 +116,12 @@ def _build_result_payload(attempt: TestAttempt, test: Test, db: Session) -> dict
                 options = json.loads(q.options_json)
             except Exception:
                 options = []
+        exp_sources = []
+        if q.explanation_sources_json:
+            try:
+                exp_sources = json.loads(q.explanation_sources_json)
+            except Exception:
+                exp_sources = []
         breakdown.append(
             {
                 "answer_id": ans.id if ans else None,
@@ -130,6 +136,8 @@ def _build_result_payload(attempt: TestAttempt, test: Test, db: Session) -> dict
                 "awarded_marks": ans.awarded_marks if ans else 0.0,
                 "llm_feedback": ans.llm_feedback if ans else "No answer submitted.",
                 "admin_override": ans.admin_override if ans else False,
+                "explanation": q.explanation or "",
+                "explanation_sources": exp_sources,
             }
         )
 
@@ -561,6 +569,88 @@ def get_my_result(
     if not attempt or attempt.status != "graded":
         raise HTTPException(status_code=404, detail="No completed attempt found for this test.")
     return _build_result_payload(attempt, test, db)
+
+
+@router.post("/tests/{test_id}/questions/{question_id}/explain")
+def explain_test_question(
+    test_id: int,
+    question_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Generates (and caches) a detailed web-searched explanation for a test question.
+    Only accessible to Admins or students who have ALREADY finished the test (never during an active test).
+    """
+    test = db.query(Test).filter(Test.id == test_id).first()
+    if not test:
+        raise HTTPException(status_code=404, detail="Test not found.")
+
+    user_answer = ""
+    if current_user.role != "admin":
+        attempt = (
+            db.query(TestAttempt)
+            .filter(
+                TestAttempt.test_id == test_id,
+                TestAttempt.user_id == current_user.id,
+                TestAttempt.status == "graded",
+            )
+            .first()
+        )
+        if not attempt:
+            raise HTTPException(
+                status_code=403,
+                detail="Detailed answers are available only after you finish the test.",
+            )
+        ans = (
+            db.query(AttemptAnswer)
+            .filter(
+                AttemptAnswer.attempt_id == attempt.id,
+                AttemptAnswer.question_id == question_id,
+            )
+            .first()
+        )
+        if ans:
+            user_answer = ans.user_answer or ""
+
+    q = (
+        db.query(Question)
+        .filter(Question.id == question_id, Question.test_id == test_id)
+        .first()
+    )
+    if not q:
+        raise HTTPException(status_code=404, detail="Question not found.")
+
+    # Return cached explanation immediately if already searched before
+    if q.explanation and q.explanation.strip():
+        cached_sources = []
+        if q.explanation_sources_json:
+            try:
+                cached_sources = json.loads(q.explanation_sources_json)
+            except Exception:
+                cached_sources = []
+        return {
+            "question_id": q.id,
+            "explanation": q.explanation,
+            "sources": cached_sources,
+            "cached": True,
+        }
+
+    explanation, sources = explain_answer_with_web(
+        question_text=q.question_text,
+        correct_answer=q.correct_answer or "",
+        user_answer=user_answer,
+    )
+    q.explanation = explanation
+    q.explanation_sources_json = json.dumps(sources)
+    db.commit()
+
+    return {
+        "question_id": q.id,
+        "explanation": explanation,
+        "sources": sources,
+        "cached": False,
+    }
 
 
 @router.get("/tests/{test_id}/submissions")

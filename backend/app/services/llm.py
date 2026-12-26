@@ -547,3 +547,62 @@ Return ONLY a JSON object:
         ratio = min(1.0, overlap + length_bonus)
     score = round(max_marks * ratio, 2)
     return score, "Checked based on key points covered. Teacher can review and update marks."
+
+
+def explain_answer_with_web(
+    question_text: str,
+    correct_answer: str,
+    user_answer: str = "",
+) -> Tuple[str, List[Dict[str, str]]]:
+    """
+    Searches the web for factual context and produces a clear, detailed exam-friendly
+    explanation for the question and correct answer, with real reference links.
+    """
+    search_query = f"{question_text} {correct_answer}".strip()
+    sources = web_search(search_query, max_results=4)
+
+    # Fallback narrower search using just the question if combined query had few hits
+    if len(sources) < 2:
+        extra = web_search(question_text, max_results=3)
+        seen = {s.get("url") for s in sources}
+        for it in extra:
+            if it.get("url") not in seen:
+                sources.append(it)
+                seen.add(it.get("url"))
+
+    context_lines = []
+    for idx, src in enumerate(sources[:4], 1):
+        context_lines.append(
+            f"[WEB-{idx}] {src.get('title', '')} ({src.get('url', '')}): {src.get('snippet', '')}"
+        )
+
+    system_prompt = (
+        "You are Exam_Wala Study Teacher. Give a clear, detailed, easy-to-understand explanation "
+        "for this exam question and its correct answer in simple English/Hinglish. "
+        "Structure it cleanly in 4-6 short lines: "
+        "(1) Why the correct answer is right with key facts/dates/articles, "
+        "(2) Extra useful exam tip or related fact to remember. "
+        "If web results are provided, ground facts accurately on them and mention the source name briefly at the end."
+    )
+    user_prompt = (
+        f"Question: {question_text}\n"
+        f"Correct Answer: {correct_answer}\n"
+        f"Student Answer: {user_answer or 'Not answered'}\n\n"
+        f"Web Search Context:\n{chr(10).join(context_lines) if context_lines else 'No extra snippet found — use accurate standard knowledge.'}\n\n"
+        "Write a helpful detailed description for the student so they really understand and remember the answer."
+    )
+
+    llm_text, _ = call_gemini_text(user_prompt, system_instruction=system_prompt)
+    if llm_text:
+        return llm_text.strip(), sources[:4]
+
+    # Simple readable fallback if answer service is temporarily busy
+    parts = [f"Correct Answer: **{correct_answer}**."]
+    if sources:
+        parts.append("Related information found on the web:")
+        for s in sources[:2]:
+            snip = (s.get("snippet") or "").strip()
+            parts.append(f"- **{s.get('title')}**" + (f": {snip}" if snip else ""))
+    else:
+        parts.append("Open the Google Search link below to read full details about this answer.")
+    return "\n".join(parts), sources[:4]

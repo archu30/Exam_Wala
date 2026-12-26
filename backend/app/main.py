@@ -23,6 +23,8 @@ def _ensure_columns() -> None:
         ("notes", "search_status", "VARCHAR(30) DEFAULT 'ready'"),
         ("tests", "source_note_id", "INTEGER"),
         ("chat_messages", "note_id", "INTEGER"),
+        ("questions", "explanation", "TEXT"),
+        ("questions", "explanation_sources_json", "TEXT"),
     ]
     with engine.begin() as conn:
         for table_name, col_name, col_def in migrations:
