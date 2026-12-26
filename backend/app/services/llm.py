@@ -421,15 +421,16 @@ def generate_questions_with_llm(
 ) -> Tuple[List[Dict[str, Any]], bool]:
     is_hi = (lang or "hi").lower().startswith("hi")
     lang_directive = (
-        "Write ALL questions, MCQ options, correct answers, model answers, and grading points in FORMAL, EXAM-GRADE HINDI (Devanagari script) matching the exact style of Bihar Police / BPSC / SSC competitive exams.\n"
+        "Write ALL questions, MCQ options, correct answers, model answers, and grading points in FORMAL, TEXTBOOK-GRADE HINDI (Devanagari script) matching the exact style of BPSC / Bihar Police exam papers.\n"
         "Follow these exact style examples:\n"
-        "- Question style: 'अनुच्छेद 352 के तहत घोषित राष्ट्रीय आपातकाल के दौरान भी कौन-से दो मौलिक अधिकार कभी निलंबित नहीं किए जा सकते?'\n"
-        "- Question style: 'बिहार के कितने जिले नेपाल के साथ अंतर्राष्ट्रीय स्थलीय सीमा साझा करते हैं?'\n"
-        "- Question style: 'अग्निशामक यंत्रों (Fire Extinguishers) में किस गैस का उपयोग किया जाता है, क्योंकि यह हवा से भारी होती है और आग तक ऑक्सीजन की आपूर्ति रोक देती है?'\n"
-        "- Option style: 'अनुच्छेद 20 और 21', 'पश्चिम चंपारण', 'कार्बन डाइऑक्साइड', '52 किमी', '7 जिले', '1912 में'.\n"
-        "Do NOT mix unnecessary English sentences inside Hindi questions or options; keep only short technical terms in brackets if truly needed."
+        "- Question: 'बिहार राज्य का कुल भौगोलिक क्षेत्रफल है।'\n"
+        "- Question: 'निम्नलिखित भू-आकृतियों में से किसके द्वारा बिहार राज्य का उत्तर-पश्चिमी भाग घिरा है?'\n"
+        "- Question: 'निम्नलिखित में से कौन-सा जोड़ा बिहार के दक्षिण गंगा क्षेत्र से मेल नहीं खाता है?'\n"
+        "- Question: 'बिहार के कितने जिले नेपाल के साथ अंतर्राष्ट्रीय स्थलीय सीमा साझा करते हैं?'\n"
+        "- Options: '94163 वर्ग किमी.', 'सोमेश्वर पहाड़ी श्रेणी', 'पटना-मुंगेर', 'पश्चिम चंपारण', 'अनुच्छेद 356', 'उपर्युक्त में से कोई नहीं'.\n"
+        "Do NOT write greetings or unnecessary English words inside Hindi questions/options. Make MCQs crisp and exam-authentic."
         if is_hi
-        else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear, formal competitive-exam ENGLISH (matching Bihar Police / BPSC / SSC exam standard)."
+        else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear, formal competitive-exam ENGLISH (matching BPSC / Bihar Police / SSC exam standard)."
     )
     now_ist = _now_ist()
     date_line = now_ist.strftime("%d %B %Y (%A)")
@@ -634,18 +635,18 @@ def explain_answer_with_web(
         )
 
     lang_instruction = (
-        "Write the ENTIRE explanation strictly in FORMAL, CLEAR EXAM-GRADE HINDI (Devanagari script, हिंदी) like Bihar Police / BPSC model solutions. "
-        "Keep Article numbers as 'अनुच्छेद 356', units as 'किमी', years clearly written, and avoid unnecessary English prose."
+        "Write the ENTIRE explanation strictly in FORMAL, CRISP TEXTBOOK HINDI (Devanagari script, हिंदी) matching the EXACT style of BPSC / Bihar Police book solutions.\n"
+        "Example style (NO greetings like 'नमस्ते छात्र' or 'Welcome'):\n"
+        "'बिहार राज्य का उत्तर-पश्चिमी भाग सोमेश्वर पहाड़ी श्रेणी से घिरा है। सोमेश्वर पहाड़ी और दून पहाड़ी बाह्य हिमालय श्रेणी के भाग हैं। सोमेश्वर और दून श्रेणी चंपारण के लगभग 364 वर्ग मील में विस्तृत है।'\n"
+        "Example 2:\n"
+        "'बिहार में गंगा का मैदान उत्तर में नेपाल से लेकर दक्षिण में छोटा नागपुर पठार तक फैला है। पटना, मुंगेर, गया, अरवल जिले दक्षिणी गंगा क्षेत्र में आते हैं, जबकि वैशाली उत्तरी गंगा क्षेत्र में है।'"
         if is_hi
-        else "Write the ENTIRE explanation strictly in clear, formal competitive-exam ENGLISH."
+        else "Write the ENTIRE explanation strictly in clear, concise, factual textbook ENGLISH (NO greetings like 'Welcome' or 'Hello')."
     )
     system_prompt = (
-        f"You are Exam_Wala Study Teacher. {lang_instruction} "
-        "Give a clear, detailed, easy-to-understand explanation for this exam question and its correct answer. "
-        "Structure it cleanly in 4-6 short lines: "
-        "(1) Why the correct answer is right with key facts/dates/articles, "
-        "(2) Extra useful exam tip or related fact to remember. "
-        "If web results are provided, ground facts accurately on them and mention the source name briefly at the end."
+        f"You are a BPSC / Bihar Police exam textbook writer. {lang_instruction} "
+        "Start directly with the factual explanation in 3-5 crisp, accurate sentences (why the answer is correct, exact dates/articles/facts, and one quick contrast/related fact). "
+        "Do NOT add greetings, bullet-point fluff, or intro lines. Mention the source name briefly at the end in brackets."
     )
     user_prompt = (
         f"Question: {question_text}\n"
