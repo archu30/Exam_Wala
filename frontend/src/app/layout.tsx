@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
-import { LanguageProvider } from "@/lib/language-context";
 
 export const metadata: Metadata = {
   title: "Exam_Wala — Study & Test Platform",
@@ -20,11 +19,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="hi">
+    <html lang="en">
       <body className="font-sans antialiased">
-        <LanguageProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </LanguageProvider>
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

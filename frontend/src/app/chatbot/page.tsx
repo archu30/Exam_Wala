@@ -17,12 +17,10 @@ import {
 } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
-import { useLanguage } from "@/lib/language-context";
 import type { ChatMessage, Note, PDFDoc } from "@/lib/types";
 
 function StudyHelperInner() {
   const searchParams = useSearchParams();
-  const { lang, tr } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [focusLabel, setFocusLabel] = useState<string>("");
   const [focusPdfId, setFocusPdfId] = useState<number | null>(null);
@@ -94,7 +92,6 @@ function StudyHelperInner() {
           question: q,
           pdf_id: focusPdfId,
           note_id: focusNoteId,
-          lang,
         }),
       });
       setMessages((prev) => [...prev, reply]);
@@ -122,13 +119,10 @@ function StudyHelperInner() {
         <div className="min-w-0">
           <h1 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
             <MessageSquareText className="h-5 w-5 text-indigo-600 shrink-0" />
-            {tr("स्टडी हेल्पर", "Study Helper")}
+            Study Helper
           </h1>
           <p className="truncate text-[11px] sm:text-xs text-slate-500">
-            {tr(
-              "कुछ भी पूछें — नोट्स, PDF और वेब से संदर्भ सहित जवाब मिलेगा।",
-              "Ask anything — always searches your Notes, PDFs & the Web with references."
-            )}
+            Ask anything — always searches your Notes, PDFs &amp; the Web with references.
           </p>
         </div>
         <button
@@ -273,7 +267,7 @@ function StudyHelperInner() {
         <input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={tr("कोई भी प्रश्न पूछें (पढ़ाई, तारीख, न्यूज़, वेब)...", "Ask any question (study, date, news, web)...")}
+          placeholder="Ask any question (study, date, news, web)..."
           className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-base sm:text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
         />
         <button

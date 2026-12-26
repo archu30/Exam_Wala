@@ -26,10 +26,10 @@ from app.schemas import (
     TestUpdate,
 )
 from app.services.llm import (
+    _search_current_affairs_news,
     explain_answer_with_web,
     generate_questions_with_llm,
     grade_written_answer,
-    web_search,
 )
 from app.services.rag import search_study_material
 
@@ -249,16 +249,15 @@ def generate_questions(
             for c in chunks
         )
 
-    # Pull live current-affairs news automatically when topic asks for latest / this month news
+    # Pull rich live news headlines automatically when topic asks for current affairs / latest / this month news
     topic_lower = (payload.topic or "").lower()
     if any(k in topic_lower for k in ["current affairs", "current affair", "news", "latest", "recent", "iss month", "is month", "is mahine", "iss mahine", "this month", "today", "aaj", "2026"]):
-        news_query = "India current affairs news December 2026" if "bihar" not in topic_lower else "Bihar India current affairs news December 2026"
-        news_items = web_search(news_query, max_results=6)
+        news_items = _search_current_affairs_news(payload.topic or "", max_results=10)
         if news_items:
             news_block = "\n".join(
                 f"- {it.get('title', '')} ({it.get('snippet', '')})" for it in news_items
             )
-            context_text = f"{context_text}\n\n=== LIVE RECENT NEWS HEADLINES ===\n{news_block}".strip()
+            context_text = f"{context_text}\n\n=== LIVE CURRENT AFFAIRS NEWS HEADLINES (DECEMBER 2026) ===\n{news_block}".strip()
 
     questions, used_llm = generate_questions_with_llm(
         topic=payload.topic or "",
@@ -270,9 +269,14 @@ def generate_questions(
         difficulty=payload.difficulty,
         lang=payload.lang or "hi",
     )
+    if not used_llm:
+        raise HTTPException(
+            status_code=503,
+            detail="Question service is busy right now. Please wait 5 seconds and click Create Questions again.",
+        )
     return {
         "used_llm": used_llm,
-        "message": "Questions created! Please check them before publishing." if used_llm else "Draft questions created. Please review and edit before publishing.",
+        "message": "Questions created from live search! Please review before publishing.",
         "questions": questions,
     }
 
@@ -606,12 +610,9 @@ def explain_test_question(
     db: Session = Depends(get_db),
 ):
     """
-    Generates (and caches) a detailed web-searched explanation for a test question.
-    Stores Hindi (default) and English separately so toggling Hindi <-> English is instant.
+    Generates (and caches) a bilingual (English + crisp BPSC-style Hindi) web-searched explanation.
     Only accessible to Admins or students who have ALREADY finished the test (never during an active test).
     """
-    target_lang = "en" if (payload and (payload.lang or "").lower().startswith("en")) else "hi"
-
     test = db.query(Test).filter(Test.id == test_id).first()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")
@@ -651,24 +652,18 @@ def explain_test_question(
     if not q:
         raise HTTPException(status_code=404, detail="Question not found.")
 
-    if target_lang == "en":
-        cached_text = q.explanation_en
-        cached_json = q.explanation_sources_en_json
-    else:
-        cached_text = q.explanation
-        cached_json = q.explanation_sources_json
-
-    if cached_text and cached_text.strip():
+    # Return cached bilingual explanation if already generated with BOTH English & Hindi
+    if q.explanation and "English:" in q.explanation and "हिंदी:" in q.explanation:
         cached_sources = []
-        if cached_json:
+        if q.explanation_sources_json:
             try:
-                cached_sources = json.loads(cached_json)
+                cached_sources = json.loads(q.explanation_sources_json)
             except Exception:
                 cached_sources = []
         return {
             "question_id": q.id,
-            "lang": target_lang,
-            "explanation": cached_text,
+            "lang": "both",
+            "explanation": q.explanation,
             "sources": cached_sources,
             "cached": True,
         }
@@ -677,19 +672,15 @@ def explain_test_question(
         question_text=q.question_text,
         correct_answer=q.correct_answer or "",
         user_answer=user_answer,
-        lang=target_lang,
+        lang="both",
     )
-    if target_lang == "en":
-        q.explanation_en = explanation
-        q.explanation_sources_en_json = json.dumps(sources)
-    else:
-        q.explanation = explanation
-        q.explanation_sources_json = json.dumps(sources)
+    q.explanation = explanation
+    q.explanation_sources_json = json.dumps(sources)
     db.commit()
 
     return {
         "question_id": q.id,
-        "lang": target_lang,
+        "lang": "both",
         "explanation": explanation,
         "sources": sources,
         "cached": False,

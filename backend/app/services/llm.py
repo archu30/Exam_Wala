@@ -279,33 +279,55 @@ def web_search(query: str, max_results: int = 5) -> List[Dict[str, str]]:
     return combined[:max_results]
 
 
-def call_gemini_text(prompt: str, system_instruction: Optional[str] = None) -> Tuple[Optional[str], List[Dict[str, str]]]:
+def call_gemini_text(
+    prompt: str,
+    system_instruction: Optional[str] = None,
+    json_mode: bool = False,
+    timeout_seconds: float = 45.0,
+) -> Tuple[Optional[str], List[Dict[str, str]]]:
     if not settings.GEMINI_API_KEY.strip():
         return None, []
 
     headers, params = _gemini_headers_and_params()
     url = f"{GEMINI_BASE}/models/{settings.GEMINI_CHAT_MODEL}:generateContent"
+    gen_config: Dict[str, Any] = {"temperature": 0.3}
+    if json_mode:
+        gen_config["responseMimeType"] = "application/json"
+
     payload: Dict[str, Any] = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.3},
+        "generationConfig": gen_config,
     }
     if system_instruction:
         payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
 
-    try:
-        with httpx.Client(timeout=25.0) as client:
-            resp = client.post(url, headers=headers, params=params, json=payload)
-            if resp.status_code == 200:
-                data = resp.json()
-                candidates = data.get("candidates") or []
-                if candidates:
-                    cand = candidates[0]
-                    parts = cand.get("content", {}).get("parts") or []
-                    text = "\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
-                    if text:
-                        return text, []
-    except Exception:
-        pass
+    for attempt in range(2):
+        try:
+            with httpx.Client(timeout=timeout_seconds) as client:
+                resp = client.post(url, headers=headers, params=params, json=payload)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates") or []
+                    if candidates:
+                        cand = candidates[0]
+                        parts = cand.get("content", {}).get("parts") or []
+                        text = "\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
+                        if text:
+                            return text, []
+                elif resp.status_code == 429 and attempt == 0:
+                    import time
+                    time.sleep(2.0)
+                    continue
+                else:
+                    print(f"[Gemini] status={resp.status_code} body={resp.text[:250]}")
+                    if json_mode and attempt == 0:
+                        # Retry once without responseMimeType just in case a model rejects it
+                        gen_config.pop("responseMimeType", None)
+                        continue
+        except Exception as exc:
+            print(f"[Gemini] error attempt={attempt}: {type(exc).__name__}: {exc}")
+            if attempt == 0:
+                continue
     return None, []
 
 
@@ -367,13 +389,8 @@ def generate_chat_answer(
                 }
             )
 
-    lang_rule = (
-        "Reply strictly in clear, simple HINDI (Devanagari script, e.g. हिंदी में जवाब दो). Keep proper nouns/article numbers easy to read."
-        if is_hi
-        else "Reply strictly in clear, simple ENGLISH."
-    )
     system_prompt = (
-        f"You are Exam_Wala Study Helper. {lang_rule} "
+        "You are Exam_Wala Study Helper. Always reply in very simple, clear, friendly language matching the user's question (English, Hindi, or Hinglish). "
         "Avoid confusing technical words. "
         "You have access to the exact current date/time, the student's Notes & PDFs, and Live Web/News Search results. "
         "ALWAYS clearly mention WHERE you found your answer at the end under a short line starting with 'Source:' "
@@ -409,6 +426,53 @@ def generate_chat_answer(
     return "\n".join(lines), sources
 
 
+def _wants_bilingual(topic: str) -> bool:
+    t = (topic or "").lower()
+    keywords = [
+        "hindi english",
+        "english hindi",
+        "hindi and english",
+        "english and hindi",
+        "hindi + english",
+        "english + hindi",
+        "hindi/english",
+        "english/hindi",
+        "bilingual",
+        "dono bhasha",
+        "dono language",
+        "both language",
+    ]
+    return any(k in t for k in keywords)
+
+
+def _search_current_affairs_news(topic: str, max_results: int = 10) -> List[Dict[str, str]]:
+    """
+    Fetches rich, clean live news headlines for current-affairs question generation.
+    Strips conversational Hinglish filler like 'ka 5 question bnao'.
+    """
+    t_lower = (topic or "").lower()
+    queries = []
+    if "bihar" in t_lower:
+        queries.append("Bihar current affairs news December 2026")
+    queries.append("India current affairs national news December 2026")
+    queries.append("world international science economy news December 2026")
+
+    combined: List[Dict[str, str]] = []
+    seen = set()
+    for q in queries:
+        items = _search_google_news(q, max_results=6)
+        for it in items:
+            u = it.get("url", "")
+            title = it.get("title", "")
+            if u and u not in seen and title not in seen:
+                combined.append(it)
+                seen.add(u)
+                seen.add(title)
+            if len(combined) >= max_results:
+                return combined
+    return combined[:max_results]
+
+
 def generate_questions_with_llm(
     topic: str,
     context_text: str,
@@ -419,32 +483,53 @@ def generate_questions_with_llm(
     difficulty: str,
     lang: str = "hi",
 ) -> Tuple[List[Dict[str, Any]], bool]:
+    # ALWAYS generate questions natively in BOTH English and BPSC/Bihar Police style Hindi
+    # so users never need to translate or ask for bilingual format manually.
+    bilingual = True
     is_hi = (lang or "hi").lower().startswith("hi")
-    lang_directive = (
-        "Write ALL questions, MCQ options, correct answers, model answers, and grading points in FORMAL, TEXTBOOK-GRADE HINDI (Devanagari script) matching the exact style of BPSC / Bihar Police exam papers.\n"
-        "Follow these exact style examples:\n"
-        "- Question: 'बिहार राज्य का कुल भौगोलिक क्षेत्रफल है।'\n"
-        "- Question: 'निम्नलिखित भू-आकृतियों में से किसके द्वारा बिहार राज्य का उत्तर-पश्चिमी भाग घिरा है?'\n"
-        "- Question: 'निम्नलिखित में से कौन-सा जोड़ा बिहार के दक्षिण गंगा क्षेत्र से मेल नहीं खाता है?'\n"
-        "- Question: 'बिहार के कितने जिले नेपाल के साथ अंतर्राष्ट्रीय स्थलीय सीमा साझा करते हैं?'\n"
-        "- Options: '94163 वर्ग किमी.', 'सोमेश्वर पहाड़ी श्रेणी', 'पटना-मुंगेर', 'पश्चिम चंपारण', 'अनुच्छेद 356', 'उपर्युक्त में से कोई नहीं'.\n"
-        "Do NOT write greetings or unnecessary English words inside Hindi questions/options. Make MCQs crisp and exam-authentic."
-        if is_hi
-        else "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear, formal competitive-exam ENGLISH (matching BPSC / Bihar Police / SSC exam standard)."
-    )
+
+    if bilingual:
+        lang_directive = (
+            "Write EVERY question, MCQ option, correct answer, model answer, and grading point BILINGUALLY in BOTH English AND formal BPSC / Bihar Police textbook Hindi (Devanagari script).\n"
+            "Follow this EXACT format:\n"
+            "- question_text: 'English question line?\\nहिंदी प्रश्न लाइन?'\n"
+            "- Each MCQ option: 'English Option / हिंदी विकल्प' (example: 'Articles 20 and 21 / अनुच्छेद 20 और 21', 'West Champaran / पश्चिम चंपारण', 'Carbon dioxide / कार्बन डाइऑक्साइड', '52 km / 52 किमी', '7 districts / 7 जिले')\n"
+            "- correct_answer: MUST match the exact text of one of the options string-for-string (example: 'Articles 20 and 21 / अनुच्छेद 20 और 21').\n"
+            "- Written correct_answer: English points followed by newline and crisp Hindi points."
+        )
+    elif is_hi:
+        lang_directive = (
+            "Write ALL questions, MCQ options, correct answers, model answers, and grading points in FORMAL, TEXTBOOK-GRADE HINDI (Devanagari script) matching the exact style of BPSC / Bihar Police exam papers.\n"
+            "Follow these exact style examples:\n"
+            "- Question: 'बिहार राज्य का कुल भौगोलिक क्षेत्रफल है।'\n"
+            "- Question: 'निम्नलिखित भू-आकृतियों में से किसके द्वारा बिहार राज्य का उत्तर-पश्चिमी भाग घिरा है?'\n"
+            "- Question: 'निम्नलिखित में से कौन-सा जोड़ा बिहार के दक्षिण गंगा क्षेत्र से मेल नहीं खाता है?'\n"
+            "- Question: 'बिहार के कितने जिले नेपाल के साथ अंतर्राष्ट्रीय स्थलीय सीमा साझा करते हैं?'\n"
+            "- Options: '94163 वर्ग किमी.', 'सोमेश्वर पहाड़ी श्रेणी', 'पटना-मुंगेर', 'पश्चिम चंपारण', 'अनुच्छेद 356', 'उपर्युक्त में से कोई नहीं'.\n"
+            "Do NOT write greetings or unnecessary English words inside Hindi questions/options. Make MCQs crisp and exam-authentic."
+        )
+    else:
+        lang_directive = (
+            "Write ALL questions, MCQ options, correct answers, model answers, and grading points in clear, formal competitive-exam ENGLISH (matching BPSC / Bihar Police / SSC exam standard)."
+        )
+
     now_ist = _now_ist()
     date_line = now_ist.strftime("%d %B %Y (%A)")
     prompt = f"""Generate an exam question paper in STRICT JSON format ONLY (no markdown prose).
 Today's Date: {date_line}
 Language Requirement: {lang_directive}
 Topic: {topic or 'Based on provided study material'}
-If Reference Material contains recent news headlines, base your current-affairs questions STRICTLY on those exact headlines and dates (do NOT invent old years or wrong facts).
 Difficulty: {difficulty}
 Number of MCQ questions: {mcq_count} (each worth {mcq_marks} marks)
 Number of Written questions: {written_count} (each worth {written_marks} marks)
 
+IMPORTANT:
+- If Reference Material contains live recent news headlines, base ALL current-affairs questions STRICTLY on those real headlines and dates.
+- Do NOT generate placeholder questions like 'Core concept A'. Every question MUST be real, accurate, and exam-worthy.
+- Keep 'correct_answer' EXACTLY identical to one element of 'options' for every MCQ.
+
 Reference Material:
-{context_text[:9000] if context_text else 'Use standard academic knowledge for the topic.'}
+{context_text[:10000] if context_text else 'Use accurate standard academic/exam knowledge for the topic.'}
 
 Return a JSON array of objects using this exact schema:
 [
@@ -468,7 +553,9 @@ Return a JSON array of objects using this exact schema:
 """
     raw_text, _ = call_gemini_text(
         prompt,
-        system_instruction="You are an expert teacher setting a fair exam paper. Output strictly valid JSON array only.",
+        system_instruction="You are an expert BPSC / Bihar Police exam paper setter. Output strictly a valid JSON array only.",
+        json_mode=True,
+        timeout_seconds=50.0,
     )
     parsed = _extract_json_block(raw_text or "")
     if isinstance(parsed, list) and parsed:
@@ -608,18 +695,15 @@ def explain_answer_with_web(
     question_text: str,
     correct_answer: str,
     user_answer: str = "",
-    lang: str = "hi",
+    lang: str = "both",
 ) -> Tuple[str, List[Dict[str, str]]]:
     """
-    Searches the web for factual context and produces a clear, detailed exam-friendly
-    explanation for the question and correct answer, with real reference links.
-    Default language is Hindi (Devanagari), switchable to simple English.
+    Searches the web for factual context and produces a crisp BPSC / Bihar Police textbook-style
+    BILINGUAL explanation (BOTH English AND Hindi in one clean block), with real reference links.
     """
-    is_hi = (lang or "hi").lower().startswith("hi")
     search_query = f"{question_text} {correct_answer}".strip()
     sources = web_search(search_query, max_results=4)
 
-    # Fallback narrower search using just the question if combined query had few hits
     if len(sources) < 2:
         extra = web_search(question_text, max_results=3)
         seen = {s.get("url") for s in sources}
@@ -634,45 +718,31 @@ def explain_answer_with_web(
             f"[WEB-{idx}] {src.get('title', '')} ({src.get('url', '')}): {src.get('snippet', '')}"
         )
 
-    lang_instruction = (
-        "Write the ENTIRE explanation strictly in FORMAL, CRISP TEXTBOOK HINDI (Devanagari script, हिंदी) matching the EXACT style of BPSC / Bihar Police book solutions.\n"
-        "Example style (NO greetings like 'नमस्ते छात्र' or 'Welcome'):\n"
-        "'बिहार राज्य का उत्तर-पश्चिमी भाग सोमेश्वर पहाड़ी श्रेणी से घिरा है। सोमेश्वर पहाड़ी और दून पहाड़ी बाह्य हिमालय श्रेणी के भाग हैं। सोमेश्वर और दून श्रेणी चंपारण के लगभग 364 वर्ग मील में विस्तृत है।'\n"
-        "Example 2:\n"
-        "'बिहार में गंगा का मैदान उत्तर में नेपाल से लेकर दक्षिण में छोटा नागपुर पठार तक फैला है। पटना, मुंगेर, गया, अरवल जिले दक्षिणी गंगा क्षेत्र में आते हैं, जबकि वैशाली उत्तरी गंगा क्षेत्र में है।'"
-        if is_hi
-        else "Write the ENTIRE explanation strictly in clear, concise, factual textbook ENGLISH (NO greetings like 'Welcome' or 'Hello')."
-    )
     system_prompt = (
-        f"You are a BPSC / Bihar Police exam textbook writer. {lang_instruction} "
-        "Start directly with the factual explanation in 3-5 crisp, accurate sentences (why the answer is correct, exact dates/articles/facts, and one quick contrast/related fact). "
-        "Do NOT add greetings, bullet-point fluff, or intro lines. Mention the source name briefly at the end in brackets."
+        "You are a BPSC / Bihar Police exam textbook writer. "
+        "Write the explanation in BOTH English AND formal textbook Hindi (Devanagari script) using this EXACT format — NO greetings like 'Welcome' or 'नमस्ते':\n\n"
+        "English:\n"
+        "<3-4 crisp factual textbook sentences explaining why the answer is right, key dates/articles/facts, and one quick contrast/related fact.>\n\n"
+        "हिंदी:\n"
+        "<3-4 सटीक, किताब जैसी हिंदी (देवनागरी) पंक्तियाँ जो बताएं कि सही उत्तर क्यों सही है, मुख्य तथ्य/तिथि/अनुच्छेद और एक संबंधित तथ्य।>\n\n"
+        "Mention the source name briefly in brackets at the very end if web results are provided."
     )
     user_prompt = (
         f"Question: {question_text}\n"
         f"Correct Answer: {correct_answer}\n"
         f"Student Answer: {user_answer or 'Not answered'}\n\n"
         f"Web Search Context:\n{chr(10).join(context_lines) if context_lines else 'No extra snippet found — use accurate standard knowledge.'}\n\n"
-        "Write a helpful detailed description for the student so they really understand and remember the answer."
+        "Write the concise bilingual textbook explanation now."
     )
 
     llm_text, _ = call_gemini_text(user_prompt, system_instruction=system_prompt)
     if llm_text:
         return llm_text.strip(), sources[:4]
 
-    # Simple readable fallback if answer service is temporarily busy
-    parts = [f"सही उत्तर: **{correct_answer}**।" if is_hi else f"Correct Answer: **{correct_answer}**."]
-    if sources:
-        parts.append("वेब से मिली जानकारी:" if is_hi else "Related information found on the web:")
-        for s in sources[:2]:
-            snip = (s.get("snippet") or "").strip()
-            parts.append(f"- **{s.get('title')}**" + (f": {snip}" if snip else ""))
-    else:
-        parts.append(
-            "पूरी जानकारी देखने के लिए नीचे Search on Google लिंक खोलें।"
-            if is_hi
-            else "Open the Google Search link below to read full details about this answer."
-        )
+    parts = [
+        f"English:\nCorrect Answer: {correct_answer}. Open the Google Search link below for full details.",
+        f"\nहिंदी:\nसही उत्तर: {correct_answer}। पूरी जानकारी के लिए नीचे Google Search लिंक खोलें।",
+    ]
     return "\n".join(parts), sources[:4]
 
 

@@ -19,7 +19,6 @@ import {
 import AppShell from "@/components/AppShell";
 import { apiFetch, formatDuration, formatTerminationReason } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { useLanguage } from "@/lib/language-context";
 import type { LeaderboardEntry, TestSummary } from "@/lib/types";
 
 interface TestMeta {
@@ -32,7 +31,6 @@ interface TestMeta {
 
 export default function DashboardPage() {
   const { isAdmin, user } = useAuth();
-  const { tr } = useLanguage();
   const [selectedTestId, setSelectedTestId] = useState<string>("");
   const [tests, setTests] = useState<TestMeta[]>([]);
   const [topThree, setTopThree] = useState<LeaderboardEntry[]>([]);
@@ -113,13 +111,10 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
               <Trophy className="h-6 w-6 text-amber-500" />
-              {tr("लीडरबोर्ड व परिणाम डैशबोर्ड", "Leaderboard & Results Dashboard")}
+              Leaderboard &amp; Results Dashboard
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              {tr(
-                "शीर्ष 3 छात्र और पूरी अंक सूची। समान अंक होने पर कम समय वाला छात्र ऊपर रहेगा।",
-                "Top 3 students and full marks list. If two students get the same marks, the faster one ranks higher."
-              )}
+              Top 3 students and full marks list. If two students get the same marks, the faster one ranks higher.
             </p>
           </div>
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2 w-full sm:w-auto">
@@ -153,16 +148,16 @@ export default function DashboardPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">
-                      {tr("नया टेस्ट उपलब्ध है", "New Test Available")}
+                      New Test Available
                     </p>
                     <h2 className="truncate text-base font-bold">{lt.title}</h2>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-indigo-100">
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" /> {lt.duration_minutes} {tr("मिनट", "mins")}
+                        <Clock className="h-3.5 w-3.5" /> {lt.duration_minutes} mins
                       </span>
-                      <span>{lt.question_count} {tr("प्रश्न", "questions")}</span>
-                      <span>{lt.total_marks} {tr("अंक", "marks")}</span>
-                      <span>{tr("केवल 1 अवसर", "1 chance only")}</span>
+                      <span>{lt.question_count} questions</span>
+                      <span>{lt.total_marks} marks</span>
+                      <span>1 chance only</span>
                     </p>
                   </div>
                 </div>
@@ -171,7 +166,7 @@ export default function DashboardPage() {
                   className="w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-50 transition shadow-sm"
                 >
                   <Play className="h-4 w-4" />
-                  {tr("टेस्ट शुरू करें", "Start Test")}
+                  Start Test
                 </Link>
               </div>
             ))}

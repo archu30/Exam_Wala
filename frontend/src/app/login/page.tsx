@@ -11,12 +11,9 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useLanguage } from "@/lib/language-context";
-import LanguageToggle from "@/components/LanguageToggle";
 
 export default function LoginPage() {
   const { user, loading, login, register } = useAuth();
-  const { tr } = useLanguage();
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -97,10 +94,7 @@ export default function LoginPage() {
       </div>
 
       {/* Right Auth Form */}
-      <div className="relative flex items-center justify-center p-4 sm:p-10 min-h-screen lg:min-h-0">
-        <div className="absolute right-4 top-4">
-          <LanguageToggle />
-        </div>
+      <div className="flex items-center justify-center p-4 sm:p-10 min-h-screen lg:min-h-0">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-sm">
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">

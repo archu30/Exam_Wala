@@ -18,35 +18,32 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useLanguage } from "@/lib/language-context";
-import LanguageToggle from "./LanguageToggle";
 import NotificationBell from "./NotificationBell";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", hi: "डैशबोर्ड व रैंक", en: "Dashboard & Rank", shortHi: "रैंक", shortEn: "Rank", icon: LayoutDashboard },
-  { href: "/notes", hi: "नोट्स", en: "Notes", shortHi: "नोट्स", shortEn: "Notes", icon: BookOpen },
-  { href: "/pdfs", hi: "PDF लाइब्रेरी", en: "PDF Library", shortHi: "PDF", shortEn: "PDFs", icon: FileText },
-  { href: "/videos", hi: "वीडियो लेक्चर", en: "YouTube Videos", shortHi: "वीडियो", shortEn: "Videos", icon: PlaySquare },
-  { href: "/chatbot", hi: "स्टडी हेल्पर", en: "Study Helper", shortHi: "हेल्पर", shortEn: "Helper", icon: MessageSquareText },
-  { href: "/tests", hi: "टेस्ट व स्कोर", en: "Tests & Scores", shortHi: "टेस्ट", shortEn: "Tests", icon: ClipboardCheck },
+  { href: "/dashboard", label: "Dashboard & Rank", icon: LayoutDashboard },
+  { href: "/notes", label: "Notes", icon: BookOpen },
+  { href: "/pdfs", label: "PDF Library", icon: FileText },
+  { href: "/videos", label: "YouTube Videos", icon: PlaySquare },
+  { href: "/chatbot", label: "Study Helper", icon: MessageSquareText },
+  { href: "/tests", label: "Tests & Scores", icon: ClipboardCheck },
 ];
 
 const MOBILE_BOTTOM_ITEMS = [
-  { href: "/dashboard", hi: "रैंक", en: "Rank", icon: LayoutDashboard },
-  { href: "/notes", hi: "नोट्स", en: "Notes", icon: BookOpen },
-  { href: "/pdfs", hi: "PDF", en: "PDFs", icon: FileText },
-  { href: "/chatbot", hi: "हेल्पर", en: "Helper", icon: MessageSquareText },
-  { href: "/tests", hi: "टेस्ट", en: "Tests", icon: ClipboardCheck },
+  { href: "/dashboard", label: "Rank", icon: LayoutDashboard },
+  { href: "/notes", label: "Notes", icon: BookOpen },
+  { href: "/pdfs", label: "PDFs", icon: FileText },
+  { href: "/chatbot", label: "Helper", icon: MessageSquareText },
+  { href: "/tests", label: "Tests", icon: ClipboardCheck },
 ];
 
 const ADMIN_ITEMS = [
-  { href: "/admin/tests", hi: "टेस्ट बनाएं व मैनेज करें", en: "Create & Manage Tests", icon: ShieldCheck },
-  { href: "/admin/users", hi: "स्टूडेंट्स व साइन-इन", en: "Students & Sign-ins", icon: Users },
+  { href: "/admin/tests", label: "Create & Manage Tests", icon: ShieldCheck },
+  { href: "/admin/users", label: "Students & Sign-ins", icon: Users },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, isAdmin, logout } = useAuth();
-  const { isHindi, tr } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -76,7 +73,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const navLinks = (
     <nav className="flex-1 overflow-y-auto space-y-1 px-3 py-4">
       <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-        {tr("पढ़ाई", "Learning")}
+        Learning
       </p>
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -93,7 +90,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            {isHindi ? item.hi : item.en}
+            {item.label}
           </Link>
         );
       })}
@@ -101,7 +98,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {isAdmin && (
         <>
           <p className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            {tr("एडमिन पैनल", "Admin Panel")}
+            Admin Panel
           </p>
           {ADMIN_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -118,7 +115,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {isHindi ? item.hi : item.en}
+                {item.label}
               </Link>
             );
           })}
@@ -221,7 +218,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <LanguageToggle />
+            <span
+              className={`sm:hidden rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                isAdmin ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"
+              }`}
+            >
+              {user.role}
+            </span>
             <NotificationBell />
           </div>
         </header>
@@ -255,7 +258,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <span>{isHindi ? item.hi : item.en}</span>
+                <span>{item.label}</span>
               </Link>
             );
           })}
